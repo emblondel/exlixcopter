@@ -6,11 +6,13 @@ import unicodedata
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from flask import Flask, jsonify, request, send_file, send_from_directory
 
 import db
 import elix_scraper
+import signsuisse_scraper
 import srs
 
 BASE_DIR = Path(__file__).parent
@@ -19,6 +21,16 @@ VIDEO_DIR.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 db.init_db()
+
+# Dictionaries the app can search. Each scraper's search_word() returns
+# {"word", "url", "meanings", "suggestions"}.
+SOURCES = {
+    "elix": elix_scraper.search_word,
+    "signsuisse": signsuisse_scraper.search_word,
+}
+SOURCE_LABELS = {"elix": "Elix", "signsuisse": "SignSuisse"}
+# Only download videos from the dictionaries above.
+VIDEO_HOSTS = {"dico.elix-lsf.fr", "www.sgb-fss.ch"}
 
 
 def slugify(text: str) -> str:
@@ -37,10 +49,32 @@ def api_search():
     word = request.args.get("q", "").strip()
     if not word:
         return jsonify({"error": "missing query"}), 400
-    try:
-        result = elix_scraper.search_word(word)
-    except Exception as exc:  # noqa: BLE001 - surface scrape failures to the UI
-        return jsonify({"error": str(exc)}), 502
+    source = request.args.get("source", "elix")
+    if signsuisse_scraper.is_entry_url(word):
+        source = "signsuisse"  # a pasted SignSuisse link only makes sense there
+    if source == "all":
+        sources = list(SOURCES)
+    elif source in SOURCES:
+        sources = [source]
+    else:
+        return jsonify({"error": "source must be one of elix/signsuisse/all"}), 400
+
+    result = {"word": word, "meanings": [], "suggestions": [], "errors": {}}
+    for name in sources:
+        try:
+            part = SOURCES[name](word)
+        except Exception as exc:  # noqa: BLE001 - surface scrape failures to the UI
+            result["errors"][name] = str(exc)
+            continue
+        for meaning in part["meanings"]:
+            meaning["source"] = name
+            result["meanings"].append(meaning)
+        for suggestion in part["suggestions"]:
+            if suggestion not in result["suggestions"]:
+                result["suggestions"].append(suggestion)
+    if len(result["errors"]) == len(sources):
+        message = " ; ".join(f"{SOURCE_LABELS[n]} : {e}" for n, e in result["errors"].items())
+        return jsonify({"error": message}), 502
 
     all_urls = {u for m in result["meanings"] for u in m["video_urls"]}
     saved = {}
@@ -70,6 +104,9 @@ def api_create_card():
 
     if not word or not video_url:
         return jsonify({"error": "word and video_url are required"}), 400
+    parsed = urlparse(video_url)
+    if parsed.scheme != "https" or parsed.hostname not in VIDEO_HOSTS:
+        return jsonify({"error": "video_url must come from a supported dictionary"}), 400
 
     conn = db.get_conn()
     try:
@@ -80,10 +117,12 @@ def api_create_card():
             return jsonify({"error": "This video is already saved as a flashcard", "id": existing["id"]}), 409
 
         slug = slugify(word)
-        count = conn.execute(
-            "SELECT COUNT(*) c FROM cards WHERE word = ?", (word,)
-        ).fetchone()["c"]
-        filename = f"{slug}-{count + 1}.mp4"
+        # Pick the first free number: counting existing cards isn't enough,
+        # since deleting one can leave a gap and we'd overwrite another video.
+        n = 1
+        while (VIDEO_DIR / f"{slug}-{n}.mp4").exists():
+            n += 1
+        filename = f"{slug}-{n}.mp4"
         dest_path = VIDEO_DIR / filename
 
         elix_scraper.download_video(video_url, str(dest_path))

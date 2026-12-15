@@ -1,7 +1,9 @@
 # Elixcopter
 
-A small local app for learning French Sign Language (LSF) vocabulary using
-[dico.elix-lsf.fr](https://dico.elix-lsf.fr).
+A small local app for learning sign language vocabulary using
+[dico.elix-lsf.fr](https://dico.elix-lsf.fr) (French Sign Language, LSF) and
+[SignSuisse](https://www.sgb-fss.ch/signsuisse/fr/) (French-Swiss Sign
+Language, LSF-SR).
 
 ## What it does
 
@@ -10,6 +12,12 @@ A small local app for learning French Sign Language (LSF) vocabulary using
    per meaning/definition, sometimes several sign variants per meaning). Pick
    the correct video and save it — the app downloads the video locally and
    stores the word, its definition, and the source link as a flashcard.
+   A selector next to the search box picks the dictionary: **Elix**,
+   **SignSuisse**, or **Les deux** (both at once). For SignSuisse you get the
+   sign video plus, when the entry has one, its example-sentence video. You
+   can also paste a SignSuisse entry link (e.g.
+   `https://www.sgb-fss.ch/signsuisse/fr/lexikon/120109/orque`) straight into
+   the search box.
 2. **Réviser** — spaced-repetition review (SM-2, the algorithm behind Anki).
    Watch the sign, try to recall the word, reveal the answer, then grade
    yourself (À revoir / Difficile / Bien / Facile). Cards you get wrong come

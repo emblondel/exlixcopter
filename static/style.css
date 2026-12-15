@@ -85,6 +85,14 @@ main { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
   color: var(--ink);
   font-size: 1rem;
 }
+#source-select {
+  padding: 12px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 0.92rem;
+}
 .search-form button {
   padding: 12px 22px;
   border-radius: var(--radius);
@@ -363,6 +371,7 @@ main { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
 .deck-card video { width: 100%; border-radius: 10px; background: black; max-height: 180px; }
 .deck-card-header { display: flex; justify-content: space-between; align-items: baseline; }
 .deck-card-header h3 { margin: 0; font-size: 1.05rem; }
+.deck-card-header .source-label { font-size: 0.75rem; color: var(--new); }
 .deck-card .def { font-size: 0.88rem; color: var(--ink); opacity: 0.85; }
 .deck-progress-row { display: flex; flex-direction: column; gap: 4px; }
 .deck-progress-item { display: flex; justify-content: space-between; align-items: center; }

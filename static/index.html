@@ -22,7 +22,12 @@
 <main>
   <section id="tab-add" class="tab-panel active">
     <form id="search-form" class="search-form">
-      <input id="search-input" type="text" placeholder="Chercher un mot (ex : crier)" autocomplete="off" required>
+      <input id="search-input" type="text" placeholder="Chercher un mot (ex : crier) ou coller un lien SignSuisse" autocomplete="off" required>
+      <select id="source-select" title="Dictionnaire">
+        <option value="elix">Elix (LSF, France)</option>
+        <option value="signsuisse">SignSuisse (LSF-SR, Suisse)</option>
+        <option value="all">Les deux</option>
+      </select>
       <button type="submit">Chercher</button>
     </form>
     <button id="show-list-mode-btn" class="link-btn">📋 Chercher une liste de mots</button>

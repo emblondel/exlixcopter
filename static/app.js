@@ -18,6 +18,22 @@ const searchInput = document.getElementById("search-input");
 const searchStatus = document.getElementById("search-status");
 const suggestionsEl = document.getElementById("suggestions");
 const resultsEl = document.getElementById("results");
+const sourceSelect = document.getElementById("source-select");
+
+const SOURCE_LABEL = { elix: "Elix", signsuisse: "SignSuisse" };
+
+// Remember the chosen dictionary between visits.
+sourceSelect.value = localStorage.getItem("elixcopter.source") || "elix";
+sourceSelect.addEventListener("change", () => {
+  localStorage.setItem("elixcopter.source", sourceSelect.value);
+});
+
+function sourceFromUrl(url) {
+  if (!url) return "";
+  if (url.includes("sgb-fss.ch")) return "signsuisse";
+  if (url.includes("elix-lsf.fr")) return "elix";
+  return "";
+}
 
 searchForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -126,12 +142,20 @@ async function runSearch(word) {
   resultsEl.innerHTML = "";
 
   try {
-    const res = await fetch(`/api/search?q=${encodeURIComponent(word)}`);
+    const res = await fetch(`/api/search?q=${encodeURIComponent(word)}&source=${encodeURIComponent(sourceSelect.value)}`);
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Erreur de recherche");
 
+    // With "Les deux", one dictionary can fail while the other answers.
+    const failed = Object.entries(data.errors || {})
+      .map(([src, msg]) => `${SOURCE_LABEL[src] || src} indisponible (${msg}).`)
+      .join(" ");
+
     if (data.meanings.length === 0) {
-      searchStatus.textContent = `Aucun résultat exact pour « ${word} ». Suggestions :`;
+      searchStatus.textContent = data.suggestions.length
+        ? `Aucun résultat exact pour « ${word} ». Suggestions :`
+        : `Aucun résultat pour « ${word} ».`;
+      if (failed) searchStatus.textContent += ` ${failed}`;
       data.suggestions.forEach((s) => {
         const b = document.createElement("button");
         b.textContent = s;
@@ -141,7 +165,9 @@ async function runSearch(word) {
       return;
     }
 
-    searchStatus.textContent = `${data.meanings.length} vidéo(s) trouvée(s) pour « ${data.word} ». Choisissez le bon signe pour chaque sens.`;
+    const videoCount = data.meanings.reduce((n, m) => n + m.video_urls.length, 0);
+    searchStatus.textContent = `${videoCount} vidéo(s) trouvée(s) pour « ${data.meanings[0].word} ». Choisissez le bon signe pour chaque sens.`;
+    if (failed) searchStatus.textContent += ` ${failed}`;
 
     data.meanings.forEach((meaning) => {
       meaning.video_urls.forEach((videoUrl, idx) => {
@@ -183,7 +209,9 @@ function buildMeaningCard(meaning, videoUrl, idx, savedCardId) {
 
   const source = document.createElement("div");
   source.className = "source";
-  source.textContent = meaning.video_urls.length > 1 ? `Variante ${idx + 1}/${meaning.video_urls.length}` : "";
+  const sourceParts = [SOURCE_LABEL[meaning.source] || ""];
+  if (meaning.video_urls.length > 1) sourceParts.push(`Variante ${idx + 1}/${meaning.video_urls.length}`);
+  source.textContent = sourceParts.filter(Boolean).join(" · ");
   card.appendChild(source);
 
   if (savedCardId) {
@@ -440,6 +468,13 @@ function buildDeckCard(card) {
   const h3 = document.createElement("h3");
   h3.textContent = card.word;
   header.appendChild(h3);
+  const cardSource = sourceFromUrl(card.source_url) || sourceFromUrl(card.video_url);
+  if (cardSource) {
+    const sourceLabel = document.createElement("span");
+    sourceLabel.className = "source-label";
+    sourceLabel.textContent = SOURCE_LABEL[cardSource];
+    header.appendChild(sourceLabel);
+  }
   el.appendChild(header);
 
   const def = document.createElement("div");
