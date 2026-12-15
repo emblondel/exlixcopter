@@ -22,7 +22,34 @@ Language, LSF-SR).
    Watch the sign, try to recall the word, reveal the answer, then grade
    yourself (À revoir / Difficile / Bien / Facile). Cards you get wrong come
    back sooner and more often; cards you know well are shown less and less.
-3. **Mes cartes** — browse and delete saved flashcards.
+3. **Mes cartes** — browse and delete saved flashcards. Search by word,
+   definition or tag (case- and accent-insensitive), filter by tag,
+   dictionary or status, and sort (newest/oldest, A→Z/Z→A, weakest first,
+   or next review date per direction).
+
+### Tags
+
+Give cards tags such as `animaux` or `unité 3`:
+
+- on **Ajouter un mot**, the "Tags des cartes enregistrées" field applies its
+  comma-separated tags to every card you save (useful with a word list);
+- on **Mes cartes**, add tags with the "+ tag" field on a card (Enter or a
+  comma), remove one with ×, or click a tag to show only its cards;
+- on **Réviser**, the "Cartes" menu limits a session to one tag.
+
+### Keyboard shortcuts
+
+Press `?` in the app (or click ⌨) for the list.
+
+| Key | Action |
+| --- | --- |
+| `/` | Focus the current tab's search field |
+| `←` `→` | Previous / next word in a word list |
+| `Enter` | Start a review session |
+| `Space` or `Enter` | Reveal the answer (or the video) |
+| `1` `2` `3` `4` | Grade: À revoir, Difficile, Bien, Facile (the top-row keys work on AZERTY without Shift) |
+| `R` | Replay the review video |
+| `Esc` | Leave a text field |
 
 ## Setup
 

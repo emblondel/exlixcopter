@@ -378,3 +378,97 @@ main { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
 .deck-progress-label { font-size: 0.78rem; color: var(--new); }
 .deck-card .meta-row { display: flex; justify-content: flex-end; align-items: center; font-size: 0.78rem; color: var(--new); }
 .delete-btn { background: none; border: none; color: var(--warn); cursor: pointer; font-size: 0.8rem; }
+
+/* ---------- Keyboard shortcuts ---------- */
+kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--new);
+  font: 600 0.72rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+  vertical-align: middle;
+}
+.grade kbd, .save-btn kbd {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: inherit;
+  margin-left: 4px;
+}
+.reveal-btn kbd { margin-left: 6px; }
+.shortcut-hint { margin: 14px 0 0; font-size: 0.78rem; color: var(--new); }
+.shortcuts-btn {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--new);
+  border-radius: 999px;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.shortcuts-btn:hover { color: var(--accent); border-color: var(--accent); }
+.shortcuts-dialog {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  padding: 20px 24px;
+  max-width: 520px;
+}
+.shortcuts-dialog::backdrop { background: rgba(27, 31, 42, 0.35); }
+.shortcuts-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.shortcuts-dialog table { border-collapse: collapse; width: 100%; font-size: 0.88rem; margin-bottom: 16px; }
+.shortcuts-dialog th { text-align: left; padding: 12px 0 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+.shortcuts-dialog td { padding: 4px 12px 4px 0; vertical-align: top; }
+.shortcuts-dialog td:first-child { white-space: nowrap; }
+
+/* ---------- Tags ---------- */
+.save-tags-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 10px; flex-wrap: wrap; }
+.save-tags-row label { font-size: 0.85rem; color: var(--new); }
+.save-tags-row input,
+.deck-filters input,
+.deck-filters select,
+#session-tag {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.save-tags-row input { flex: 1; min-width: 200px; }
+.tag-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.78rem;
+  overflow: hidden;
+}
+.tag-chip button { border: none; background: none; color: inherit; cursor: pointer; font: inherit; }
+.tag-name { padding: 3px 4px 3px 10px; }
+.tag-name:hover { text-decoration: underline; }
+.tag-remove { padding: 3px 9px 3px 4px; font-weight: 700; opacity: 0.7; }
+.tag-remove:hover { opacity: 1; }
+.tag-add {
+  border: 1px dashed var(--line);
+  background: transparent;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  width: 90px;
+}
+.tag-add:focus { width: 150px; outline: none; border-color: var(--accent); border-style: solid; }
+
+/* ---------- Deck search, filters and sort ---------- */
+.deck-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.deck-filters input[type=search] { flex: 1 1 260px; }
+.deck-count { min-height: 18px; margin-bottom: 10px; font-size: 0.85rem; color: var(--new); }

@@ -28,7 +28,65 @@ CREATE TABLE IF NOT EXISTS progress (
     last_reviewed_at TEXT,
     PRIMARY KEY (card_id, mode)
 );
+
+CREATE TABLE IF NOT EXISTS card_tags (
+    card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    tag TEXT NOT NULL COLLATE NOCASE,
+    PRIMARY KEY (card_id, tag)
+);
+CREATE INDEX IF NOT EXISTS card_tags_by_tag ON card_tags(tag);
 """
+
+MAX_TAG_LENGTH = 40
+
+
+def clean_tags(raw) -> list[str]:
+    """Normalise user-entered tags: accepts a list or a comma-separated
+    string, trims and collapses spaces, drops empties, caps the length, and
+    de-duplicates case-insensitively (keeping the first spelling).
+    """
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    tags: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, str):
+            continue
+        for part in item.split(","):
+            tag = " ".join(part.split())[:MAX_TAG_LENGTH].strip()
+            if tag and tag.casefold() not in seen:
+                seen.add(tag.casefold())
+                tags.append(tag)
+    return tags
+
+
+def set_card_tags(conn: sqlite3.Connection, card_id: int, tags: list[str]) -> None:
+    conn.execute("DELETE FROM card_tags WHERE card_id = ?", (card_id,))
+    conn.executemany(
+        "INSERT INTO card_tags (card_id, tag) VALUES (?, ?)",
+        [(card_id, t) for t in tags],
+    )
+
+
+def tags_by_card(conn: sqlite3.Connection, card_ids=None) -> dict[int, list[str]]:
+    """Map card id -> its tags, sorted case-insensitively."""
+    if card_ids is None:
+        rows = conn.execute("SELECT card_id, tag FROM card_tags ORDER BY tag COLLATE NOCASE").fetchall()
+    else:
+        card_ids = list(card_ids)
+        if not card_ids:
+            return {}
+        placeholders = ",".join("?" for _ in card_ids)
+        rows = conn.execute(
+            f"SELECT card_id, tag FROM card_tags WHERE card_id IN ({placeholders}) ORDER BY tag COLLATE NOCASE",
+            card_ids,
+        ).fetchall()
+    result: dict[int, list[str]] = {}
+    for r in rows:
+        result.setdefault(r["card_id"], []).append(r["tag"])
+    return result
 
 
 def get_conn() -> sqlite3.Connection:
