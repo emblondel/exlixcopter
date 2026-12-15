@@ -16,15 +16,25 @@
     <button class="tab-btn active" data-tab="add">Ajouter un mot</button>
     <button class="tab-btn" data-tab="review">Réviser</button>
     <button class="tab-btn" data-tab="deck">Mes cartes</button>
+    <button id="shortcuts-btn" class="shortcuts-btn" title="Raccourcis clavier (?)" aria-label="Raccourcis clavier">⌨</button>
   </nav>
 </header>
 
 <main>
   <section id="tab-add" class="tab-panel active">
     <form id="search-form" class="search-form">
-      <input id="search-input" type="text" placeholder="Chercher un mot (ex : crier)" autocomplete="off" required>
+      <input id="search-input" type="text" placeholder="Chercher un mot (ex : crier) ou coller un lien SignSuisse" autocomplete="off" required>
+      <select id="source-select" title="Dictionnaire">
+        <option value="elix">Elix (LSF, France)</option>
+        <option value="signsuisse">SignSuisse (LSF-SR, Suisse)</option>
+        <option value="all">Les deux</option>
+      </select>
       <button type="submit">Chercher</button>
     </form>
+    <div class="save-tags-row">
+      <label for="save-tags-input">Tags des cartes enregistrées</label>
+      <input id="save-tags-input" type="text" placeholder="ex : animaux, unité 3" autocomplete="off">
+    </div>
     <button id="show-list-mode-btn" class="link-btn">📋 Chercher une liste de mots</button>
 
     <div id="list-setup" class="list-setup" hidden>
@@ -42,8 +52,8 @@
         <span id="list-queue-word" class="list-queue-word"></span>
       </div>
       <div class="list-queue-actions">
-        <button id="list-prev-btn" class="reveal-btn">◀ Précédent</button>
-        <button id="list-next-btn" class="save-btn">Suivant ▶</button>
+        <button id="list-prev-btn" class="reveal-btn" title="Mot précédent (←)">◀ Précédent</button>
+        <button id="list-next-btn" class="save-btn" title="Mot suivant (→)">Suivant ▶</button>
         <button id="list-quit-btn" class="link-btn">Quitter la liste</button>
       </div>
     </div>
@@ -80,7 +90,13 @@
           <option value="all">Toutes les cartes dues</option>
         </select>
       </div>
-      <button id="start-session-btn" class="save-btn">Commencer</button>
+      <div class="setup-group">
+        <label class="setup-label" for="session-tag">Cartes</label>
+        <select id="session-tag">
+          <option value="">Toutes les cartes</option>
+        </select>
+      </div>
+      <button id="start-session-btn" class="save-btn">Commencer <kbd>Entrée</kbd></button>
 
       <details class="proficiency-legend">
         <summary>ℹ️ Que signifient les statuts des cartes ?</summary>
@@ -130,13 +146,14 @@
       <h2 id="review-word" hidden></h2>
       <p id="review-definition" class="definition" hidden></p>
 
-      <button id="reveal-btn" class="reveal-btn">Afficher la réponse</button>
+      <button id="reveal-btn" class="reveal-btn"><span id="reveal-label">Afficher la réponse</span> <kbd>Espace</kbd></button>
       <div id="grade-buttons" class="grade-buttons" hidden>
-        <button data-grade="again" class="grade again">À revoir</button>
-        <button data-grade="hard" class="grade hard">Difficile</button>
-        <button data-grade="good" class="grade good">Bien</button>
-        <button data-grade="easy" class="grade easy">Facile</button>
+        <button data-grade="again" class="grade again">À revoir <kbd>1</kbd></button>
+        <button data-grade="hard" class="grade hard">Difficile <kbd>2</kbd></button>
+        <button data-grade="good" class="grade good">Bien <kbd>3</kbd></button>
+        <button data-grade="easy" class="grade easy">Facile <kbd>4</kbd></button>
       </div>
+      <p class="shortcut-hint">Espace : révéler · 1–4 : noter · R : rejouer la vidéo</p>
     </div>
   </section>
 
@@ -145,9 +162,57 @@
       <div id="deck-stats" class="deck-stats"></div>
       <a id="backup-btn" class="save-btn secondary backup-btn" href="/api/backup" download>⬇ Télécharger une sauvegarde</a>
     </div>
+    <div class="deck-filters">
+      <input id="deck-search" type="search" placeholder="Rechercher un mot, une définition, un tag… (/)" autocomplete="off">
+      <select id="deck-tag-filter" title="Tag">
+        <option value="">Tous les tags</option>
+      </select>
+      <select id="deck-source-filter" title="Dictionnaire">
+        <option value="">Tous les dictionnaires</option>
+        <option value="elix">Elix</option>
+        <option value="signsuisse">SignSuisse</option>
+      </select>
+      <select id="deck-status-filter" title="Statut dans au moins un sens">
+        <option value="">Tous les statuts</option>
+        <option value="new">Nouveau</option>
+        <option value="learning">En cours</option>
+        <option value="weak">Fragile</option>
+        <option value="strong">Acquis</option>
+      </select>
+      <select id="deck-sort" title="Trier">
+        <option value="recent">Plus récentes d'abord</option>
+        <option value="oldest">Plus anciennes d'abord</option>
+        <option value="az">Mot : A → Z</option>
+        <option value="za">Mot : Z → A</option>
+        <option value="weakest">À travailler d'abord</option>
+        <option value="due-recognize">Prochaine révision (Vidéo → Mot)</option>
+        <option value="due-produce">Prochaine révision (Mot → Signe)</option>
+      </select>
+    </div>
+    <div id="deck-count" class="deck-count"></div>
     <div id="deck-list" class="deck-list"></div>
   </section>
 </main>
+
+<datalist id="tag-datalist"></datalist>
+
+<dialog id="shortcuts-dialog" class="shortcuts-dialog">
+  <h2>Raccourcis clavier</h2>
+  <table>
+    <tr><th colspan="2">Partout</th></tr>
+    <tr><td><kbd>/</kbd></td><td>Aller au champ de recherche de l'onglet</td></tr>
+    <tr><td><kbd>?</kbd></td><td>Afficher cette aide</td></tr>
+    <tr><td><kbd>Échap</kbd></td><td>Quitter un champ de saisie</td></tr>
+    <tr><th colspan="2">Ajouter un mot — liste de mots</th></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Mot précédent / suivant</td></tr>
+    <tr><th colspan="2">Réviser</th></tr>
+    <tr><td><kbd>Entrée</kbd></td><td>Commencer la session (ou en démarrer une nouvelle)</td></tr>
+    <tr><td><kbd>Espace</kbd> ou <kbd>Entrée</kbd></td><td>Afficher la réponse / la vidéo</td></tr>
+    <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>À revoir · Difficile · Bien · Facile</td></tr>
+    <tr><td><kbd>R</kbd></td><td>Rejouer la vidéo depuis le début</td></tr>
+  </table>
+  <form method="dialog"><button class="save-btn">Fermer</button></form>
+</dialog>
 
 <script src="/app.js"></script>
 </body>

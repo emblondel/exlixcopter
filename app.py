@@ -6,11 +6,13 @@ import unicodedata
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from flask import Flask, jsonify, request, send_file, send_from_directory
 
 import db
 import elix_scraper
+import signsuisse_scraper
 import srs
 
 BASE_DIR = Path(__file__).parent
@@ -19,6 +21,21 @@ VIDEO_DIR.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 db.init_db()
+
+# Dictionaries the app can search. Each scraper's search_word() returns
+# {"word", "url", "meanings", "suggestions"}.
+SOURCES = {
+    "elix": elix_scraper.search_word,
+    "signsuisse": signsuisse_scraper.search_word,
+}
+SOURCE_LABELS = {"elix": "Elix", "signsuisse": "SignSuisse"}
+# Only download videos from the dictionaries above. Elix serves its pages
+# from dico.elix-lsf.fr but its videos from an OVH object-storage bucket.
+VIDEO_HOSTS = {
+    "dico.elix-lsf.fr",
+    "elix-lsf.s3.rbx.io.cloud.ovh.net",
+    "www.sgb-fss.ch",
+}
 
 
 def slugify(text: str) -> str:
@@ -37,10 +54,32 @@ def api_search():
     word = request.args.get("q", "").strip()
     if not word:
         return jsonify({"error": "missing query"}), 400
-    try:
-        result = elix_scraper.search_word(word)
-    except Exception as exc:  # noqa: BLE001 - surface scrape failures to the UI
-        return jsonify({"error": str(exc)}), 502
+    source = request.args.get("source", "elix")
+    if signsuisse_scraper.is_entry_url(word):
+        source = "signsuisse"  # a pasted SignSuisse link only makes sense there
+    if source == "all":
+        sources = list(SOURCES)
+    elif source in SOURCES:
+        sources = [source]
+    else:
+        return jsonify({"error": "source must be one of elix/signsuisse/all"}), 400
+
+    result = {"word": word, "meanings": [], "suggestions": [], "errors": {}}
+    for name in sources:
+        try:
+            part = SOURCES[name](word)
+        except Exception as exc:  # noqa: BLE001 - surface scrape failures to the UI
+            result["errors"][name] = str(exc)
+            continue
+        for meaning in part["meanings"]:
+            meaning["source"] = name
+            result["meanings"].append(meaning)
+        for suggestion in part["suggestions"]:
+            if suggestion not in result["suggestions"]:
+                result["suggestions"].append(suggestion)
+    if len(result["errors"]) == len(sources):
+        message = " ; ".join(f"{SOURCE_LABELS[n]} : {e}" for n, e in result["errors"].items())
+        return jsonify({"error": message}), 502
 
     all_urls = {u for m in result["meanings"] for u in m["video_urls"]}
     saved = {}
@@ -67,9 +106,13 @@ def api_create_card():
     definition = (data.get("definition") or "").strip()
     part_of_speech = (data.get("part_of_speech") or "").strip()
     source_url = (data.get("source_url") or "").strip()
+    tags = db.clean_tags(data.get("tags"))
 
     if not word or not video_url:
         return jsonify({"error": "word and video_url are required"}), 400
+    parsed = urlparse(video_url)
+    if parsed.scheme != "https" or parsed.hostname not in VIDEO_HOSTS:
+        return jsonify({"error": "video_url must come from a supported dictionary"}), 400
 
     conn = db.get_conn()
     try:
@@ -80,10 +123,12 @@ def api_create_card():
             return jsonify({"error": "This video is already saved as a flashcard", "id": existing["id"]}), 409
 
         slug = slugify(word)
-        count = conn.execute(
-            "SELECT COUNT(*) c FROM cards WHERE word = ?", (word,)
-        ).fetchone()["c"]
-        filename = f"{slug}-{count + 1}.mp4"
+        # Pick the first free number: counting existing cards isn't enough,
+        # since deleting one can leave a gap and we'd overwrite another video.
+        n = 1
+        while (VIDEO_DIR / f"{slug}-{n}.mp4").exists():
+            n += 1
+        filename = f"{slug}-{n}.mp4"
         dest_path = VIDEO_DIR / filename
 
         elix_scraper.download_video(video_url, str(dest_path))
@@ -97,6 +142,7 @@ def api_create_card():
             (word, part_of_speech, definition, source_url, video_url, f"videos/{filename}", now),
         )
         card_id = cur.lastrowid
+        db.set_card_tags(conn, card_id, tags)
         for mode in db.MODES:
             conn.execute(
                 "INSERT INTO progress (card_id, mode, due_at) VALUES (?, ?, ?)",
@@ -114,7 +160,41 @@ def api_list_cards():
     conn = db.get_conn()
     try:
         rows = conn.execute("SELECT * FROM cards ORDER BY created_at DESC").fetchall()
-        return jsonify([deck_card_to_dict(conn, r) for r in rows])
+        tags = db.tags_by_card(conn)
+        return jsonify([deck_card_to_dict(conn, r, tags.get(r["id"], [])) for r in rows])
+    finally:
+        conn.close()
+
+
+@app.put("/api/cards/<int:card_id>/tags")
+def api_set_card_tags(card_id: int):
+    data = request.get_json(force=True)
+    if not isinstance(data.get("tags"), list):
+        return jsonify({"error": "tags must be a list"}), 400
+    conn = db.get_conn()
+    try:
+        card = conn.execute("SELECT * FROM cards WHERE id = ?", (card_id,)).fetchone()
+        if not card:
+            return jsonify({"error": "not found"}), 404
+        db.set_card_tags(conn, card_id, db.clean_tags(data["tags"]))
+        conn.commit()
+        return jsonify(deck_card_to_dict(conn, card))
+    finally:
+        conn.close()
+
+
+@app.get("/api/tags")
+def api_list_tags():
+    """All tags in use, with how many cards carry each."""
+    conn = db.get_conn()
+    try:
+        rows = conn.execute(
+            """
+            SELECT MIN(tag) AS name, COUNT(*) AS count FROM card_tags
+            GROUP BY tag COLLATE NOCASE ORDER BY name COLLATE NOCASE
+            """
+        ).fetchall()
+        return jsonify([dict(r) for r in rows])
     finally:
         conn.close()
 
@@ -141,27 +221,36 @@ def api_review_next():
     mode = request.args.get("mode", "recognize")
     if mode not in db.MODES:
         return jsonify({"error": "mode must be one of recognize/produce"}), 400
+    # Optional: only review cards carrying this tag.
+    tag = request.args.get("tag", "").strip()
+    tag_filter = ""
+    tag_params: tuple = ()
+    if tag:
+        tag_filter = "AND EXISTS (SELECT 1 FROM card_tags t WHERE t.card_id = progress.card_id AND t.tag = ?)"
+        tag_params = (tag,)
 
     conn = db.get_conn()
     try:
         now = srs.now_iso()
         row = conn.execute(
-            """
+            f"""
             SELECT cards.*, progress.ease_factor, progress.interval_days, progress.repetitions,
                    progress.lapses, progress.due_at, progress.last_reviewed_at
             FROM cards JOIN progress ON progress.card_id = cards.id
-            WHERE progress.mode = ? AND progress.due_at <= ?
+            WHERE progress.mode = ? AND progress.due_at <= ? {tag_filter}
             ORDER BY progress.due_at ASC LIMIT 1
             """,
-            (mode, now),
+            (mode, now, *tag_params),
         ).fetchone()
         if not row:
             next_due = conn.execute(
-                "SELECT due_at FROM progress WHERE mode = ? ORDER BY due_at ASC LIMIT 1",
-                (mode,),
+                f"SELECT due_at FROM progress WHERE mode = ? {tag_filter} ORDER BY due_at ASC LIMIT 1",
+                (mode, *tag_params),
             ).fetchone()
             return jsonify({"card": None, "next_due_at": next_due["due_at"] if next_due else None})
-        return jsonify({"card": review_card_to_dict(row), "next_due_at": None})
+        card = review_card_to_dict(row)
+        card["tags"] = db.tags_by_card(conn, [row["id"]]).get(row["id"], [])
+        return jsonify({"card": card, "next_due_at": None})
     finally:
         conn.close()
 
@@ -268,10 +357,11 @@ def review_card_to_dict(row) -> dict:
     return d
 
 
-def deck_card_to_dict(conn, row) -> dict:
-    """Shape used for the deck listing: card info plus both modes' progress."""
+def deck_card_to_dict(conn, row, tags=None) -> dict:
+    """Shape used for the deck listing: card info, tags, and both modes' progress."""
     d = dict(row)
     d["video_src"] = f"/media/{row['video_path']}"
+    d["tags"] = tags if tags is not None else db.tags_by_card(conn, [row["id"]]).get(row["id"], [])
     progress_rows = conn.execute(
         "SELECT * FROM progress WHERE card_id = ?", (row["id"],)
     ).fetchall()
