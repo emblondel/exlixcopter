@@ -28,10 +28,19 @@ sourceSelect.addEventListener("change", () => {
   localStorage.setItem("elixcopter.source", sourceSelect.value);
 });
 
+// Several videos (some Elix ones, SignSuisse example sentences) open on a
+// black frame, so a preview would look empty. A media fragment makes the
+// browser show a frame a moment in instead, as SignSuisse does on its site;
+// the first play then rewinds so the start of the sign isn't cut off.
+function setPreviewSrc(video, url) {
+  video.src = `${url}#t=0.5`;
+  video.addEventListener("play", () => { video.currentTime = 0; }, { once: true });
+}
+
 function sourceFromUrl(url) {
   if (!url) return "";
   if (url.includes("sgb-fss.ch")) return "signsuisse";
-  if (url.includes("elix-lsf.fr")) return "elix";
+  if (url.includes("elix-lsf")) return "elix"; // pages on elix-lsf.fr, videos on an elix-lsf.* bucket
   return "";
 }
 
@@ -197,7 +206,7 @@ function buildMeaningCard(meaning, videoUrl, idx, savedCardId) {
   card.appendChild(pos);
 
   const video = document.createElement("video");
-  video.src = videoUrl;
+  setPreviewSrc(video, videoUrl);
   video.controls = true;
   video.preload = "metadata";
   card.appendChild(video);
@@ -458,7 +467,7 @@ function buildDeckCard(card) {
   el.className = "deck-card";
 
   const video = document.createElement("video");
-  video.src = card.video_src;
+  setPreviewSrc(video, card.video_src);
   video.controls = true;
   video.preload = "metadata";
   el.appendChild(video);

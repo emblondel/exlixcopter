@@ -29,8 +29,13 @@ SOURCES = {
     "signsuisse": signsuisse_scraper.search_word,
 }
 SOURCE_LABELS = {"elix": "Elix", "signsuisse": "SignSuisse"}
-# Only download videos from the dictionaries above.
-VIDEO_HOSTS = {"dico.elix-lsf.fr", "www.sgb-fss.ch"}
+# Only download videos from the dictionaries above. Elix serves its pages
+# from dico.elix-lsf.fr but its videos from an OVH object-storage bucket.
+VIDEO_HOSTS = {
+    "dico.elix-lsf.fr",
+    "elix-lsf.s3.rbx.io.cloud.ovh.net",
+    "www.sgb-fss.ch",
+}
 
 
 def slugify(text: str) -> str:
